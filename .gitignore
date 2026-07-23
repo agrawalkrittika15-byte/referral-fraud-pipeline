@@ -1,0 +1,7 @@
+output/*.csv
+output/*.xlsx
+profiling/*
+__pycache__/
+*.pyc
+.venv/
+venv/
