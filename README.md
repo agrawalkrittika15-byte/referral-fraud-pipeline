@@ -6,23 +6,29 @@ rewards using business rules.
 
 ## Project Structure
 
+```
 referral-fraud-pipeline/
-├── data/ # source CSVs
-├── output/ # final report lands here
-├── profiling/ # data profiling reports
-├── profile_data.py # data profiling script
-├── referral_pipeline.py # main ETL + business logic script
+├── data/                      # source CSVs (not committed)
+├── output/                    # final report lands here (not committed)
+├── profiling/                 # data profiling reports (not committed)
+├── profile_data.py            # data profiling script
+├── referral_pipeline.py       # main ETL + business logic script
+├── test_pipeline.py           # sanity checks for the business logic rules
+├── create_data_dictionary.py  # generates data_dictionary.xlsx
 ├── Dockerfile
 ├── requirements.txt
+├── .gitignore
+├── .dockerignore
 └── README.md
+```
 
 ## Setup (local, without Docker)
 
 1. Install Python 3.11+
 2. Install dependencies:
-```bash
+   ```bash
    pip install -r requirements.txt
-```
+   ```
 3. Place all 7 source CSVs into the `data/` folder.
 
 ## Running the scripts
@@ -38,6 +44,19 @@ Output: `profiling/data_profile_report.xlsx` and `.csv`
 python referral_pipeline.py
 ```
 Output: `output/referral_report.csv` (46 rows — one per referral)
+
+**Data dictionary** (business-friendly column descriptions):
+```bash
+python create_data_dictionary.py
+```
+Output: `output/data_dictionary.xlsx`
+
+**Tests** (sanity checks on the fraud-detection rules — not a full suite,
+but enough to catch obvious regressions if the rules are edited later):
+```bash
+python test_pipeline.py
+```
+Expected output: 7 `[PASS]` lines and `All tests passed.`
 
 ## Running via Docker
 
@@ -83,3 +102,31 @@ approach above avoids that reliably.)
 
 See `data_dictionary.xlsx` for a full description of every column in
 `referral_report.csv`, written for a non-technical audience.
+
+`referral_report.csv` also includes a `validation_reason` column alongside
+`is_business_logic_valid`, stating in plain language which rule drove that
+row's valid/invalid flag (e.g. "Invalid: reward assigned but no transaction
+linked"), so the flag doesn't require reading the code to interpret.
+
+## Data quality safeguards
+
+- `referral_pipeline.py` asserts row counts stay constant after every join
+  (`assert len(df) == start_len`), so a duplicate-key join fan-out fails
+  loudly instead of silently inflating the report.
+- Before writing output, the script asserts the final report has the
+  expected 46 rows (per the take-home spec), catching any unexpected drop
+  or duplication upstream.
+- `test_pipeline.py` runs 7 synthetic scenarios through the fraud-detection
+  rules (pending/no-reward, fully valid referral, reward-but-no-transaction,
+  transaction-before-referral, etc.) to catch regressions if the rules are
+  ever modified.
+
+## Project hygiene
+
+- `requirements.txt` pins exact dependency versions so the Docker build is
+  reproducible.
+- `.gitignore` excludes generated files (`output/`, `profiling/`) from
+  version control — they're reproducible by re-running the scripts, not
+  meant to be committed.
+- `.dockerignore` keeps the Docker build context small (excludes `.git`,
+  generated outputs, and local virtual environments).
